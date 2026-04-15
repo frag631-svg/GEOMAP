@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GeoMap</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <!-- Leaflet MarkerCluster CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" />
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --primary: #2563eb;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --success: #10b981;
+            --dark: #1f2937;
+            --light: #f3f4f6;
+            --panel-bg: rgba(255, 255, 255, 0.95);
+            --radius: 12px;
+            --shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        body.dark-theme {
+            --primary: #3b82f6;
+            --panel-bg: rgba(31, 41, 55, 0.95);
+            --light: #111827;
+            --dark: #f9fafb;
+            --text-color: #f3f4f6;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--light);
+            color: #1f2937;
+            overflow: hidden;
+            transition: background-color 0.3s;
+        }
+        
+        body.dark-theme { color: #f3f4f6; }
+
+        /* Map Styles */
+        #map {
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+
+        /* UI Panels */
+        .panel {
+            position: absolute;
+            z-index: 1000;
+            background: var(--panel-bg);
+            padding: 10px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(5px);
+            transition: transform 0.2s;
+        }
+
+        /* Controls Top Right */
+        .controls-top-right {
+            top: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .icon-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: none;
+            background: white;
+            color: #4b5563;
+            font-size: 1.1rem;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .icon-btn:hover {
+            transform: translateY(-2px);
+            background: var(--primary);
+            color: white;
+        }
+
+        .icon-btn.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        /* Search & Filters */
+        .search-panel {
+            top: 20px;
+            left: 20px;
+            width: 320px;
+            max-width: calc(100% - 40px);
+        }
+
+        .input-group { position: relative; }
+        
+        .input-group input {
+            width: 100%;
+            padding: 10px 15px 10px 40px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            outline: none;
+            font-size: 0.95rem;
+            background: rgba(255,255,255,0.9);
+        }
+
+        .dark-theme .input-group input { background: rgba(55, 65, 81, 0.9); color: white; border-color: #4b5563; }
+
+        .input-group i {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #9ca3af;
+        }
+
+        .filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .filter-chip {
+            padding: 5px 10px;
+            border-radius: 20px;
+            border: 1px solid #e5e7eb;
+            background: white;
+            font-size: 0.8rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.2s;
+        }
+
+        .dark-theme .filter-chip { background: #374151; color: #e5e7eb; border-color: #4b5563; }
+
+        .filter-chip.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        /* Search Results Dropdown */
+        .search-results {
+            position: absolute;
+            top: 110%;
+            left: 0;
+            width: 100%;
+            background: white;
+            border-radius: 8px;
+            box-shadow: var(--shadow);
+            max-height: 250px;
+            overflow-y: auto;
+            display: none;
+            z-index: 1100;
+        }
+        .dark-theme .search-results { background: #374151; }
+        
+        .search-results.show { display: block; }
+        
+        .result-item {
+            padding: 10px 15px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+        }
+        .dark-theme .result-item { border-bottom: 1px solid #4b5563; }
+        .result-item:hover { background: #f3f4f6; }
+        .dark-theme .result-item:hover { background: #4b5563; }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            z-index: 2000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        
+        .modal-overlay.open { opacity: 1; pointer-events: auto; }
+
+        .modal {
+            background: white;
+            width: 90%;
+            max-width: 450px;
+            padding: 20px;
+            border-radius: var(--radius);
+            transform: translateY(20px);
+            transition: transform 0.3s;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+        .dark-theme .modal { background: #1f2937; }
+
+        .modal-overlay.open .modal { transform: translateY(0); }
+
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 500; font-size: 0.9rem; }
+        
+        .form-control {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 1rem;
+            background: #f9fafb;
+        }
+        .dark-theme .form-control { background: #374151; color: white; border-color: #4b5563; }
+
+        textarea.form-control { resize: vertical; min-height: 80px; }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: opacity 0.2s;
+        }
+        .btn:hover { opacity: 0.9; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-secondary { background: #e5e7eb; color: #374151; }
+        .dark-theme .btn-secondary { background: #4b5563; color: white; }
+
+        /* Custom Popup Styles */
+        .leaflet-popup-content-wrapper {
+            border-radius: var(--radius);
+            padding: 0;
+            overflow: hidden;
+        }
+        .leaflet-popup-content {
+            margin: 0;
+            width: 280px !important;
+        }
+        .leaflet-container a.leaflet-popup-close-button { top: 5px; right: 5px; color: #666; font-size: 20px; }
+        .dark-theme .leaflet-container a.leaflet-popup-close-button { color: white; }
+
+        .popup-header {
+            padding: 10px 15px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .dark-theme .popup-header { background: #1f2937; border-color: #374151; }
+        
+        .popup-icon {
+            width: 32px; height: 32px;
+            background: var(--primary);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+
+        .popup-title { font-weight: bold; font-size: 1.1rem; }
+        .popup-body { padding: 15px; color: #4b5563; font-size: 0.95rem; line-height: 1.5; }
+        .dark-theme .popup-body { background: #1f2937; color: #d1d5db; }
+        .popup-img { width: 100%; height: 140px; object-fit: cover; display: block; margin-bottom: 10px; border-radius: 6px; }
+
+        .popup-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr 1fr;
+            border-top: 1px solid #eee;
+            background: #f9fafb;
+        }
+        .dark-theme .popup-actions { background: #374151; border-color: #4b5563; }
+
+        .action-btn {
+            background: none; border: none; border-right: 1px solid #eee;
+            padding: 12px 0; cursor: pointer; color: #6b7280;
+            display: flex; flex-direction: column; align-items: center; gap: 4px;
+            font-size: 0.75rem;
+            transition: background 0.2s;
+        }
+        .dark-theme .action-btn { border-right: 1px solid #4b5563; color: #9ca3af; }
+        .action-btn:last-child { border-right: none; }
+        
+        .action-btn:hover { background: rgba(0,0,0,0.05); }
+        .dark-theme .action-btn:hover { background: rgba(255,255,255,0.05); }
+        
+        .btn-route:hover { color: var(--primary); background: #eff6ff; }
+        .btn-edit:hover { color: var(--warning); background: #fffbeb; }
+        .btn-share:hover { color: var(--success); background: #ecfdf5; }
+        .btn-delete:hover { color: var(--danger); background: #fef2f2; }
+
+        /* Ripple Animation */
+        .ripple {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(37, 99, 235, 0.3);
+            border: 2px solid rgba(37, 99, 235, 0.6);
+            animation: rippleAnim 0.6s linear;
+            pointer-events: none;
+            z-index: 999;
+        }
+        @keyframes rippleAnim {
+            0% { width: 0; height: 0; opacity: 1; }
+            100% { width: 100px; height: 100px; opacity: 0; }
+        }
+
+        /* Notification Toast */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: #374151;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 30px;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3);
+            z-index: 3000;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+
+        /* Coordinates */
+        .coords {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(255,255,255,0.8);
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-family: monospace;
+            z-index: 1000;
+            pointer-events: none;
+        }
+
+        /* Route Info Modal Specifics */
+        .route-mode-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .route-mode-btn {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #d1d5db;
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+            text-align: center;
+        }
+        .dark-theme .route-mode-btn { background: #374151; color: white; border-color: #4b5563; }
+        .route-mode-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+        .route-details {
+            background: #f3f4f6;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 0.9rem;
+        }
+        .dark-theme .route-details { background: #374151; }
+        .route-detail-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
+        .route-detail-row:last-child { margin-bottom: 0; }
+        .route-detail-val { font-weight: bold; }
+
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 3px solid var(--primary);
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: none;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <!-- Карта -->
+    <div id="map"></div>
+
+    <!-- Кнопки справа -->
+    <div class="panel controls-top-right">
+        <button class="icon-btn" id="btnLocate" title="Мое местоположение">
+            <i class="fas fa-crosshairs"></i>
+        </button>
+        <button class="icon-btn" id="btnTheme" title="Сменить тему">
+            <i class="fas fa-moon"></i>
+        </button>
+        <button class="icon-btn" id="btnLayer" title="Сменить слой карты">
+            <i class="fas fa-layer-group"></i>
+        </button>
+        <button class="icon-btn" id="btnAddMode" title="Режим добавления метки">
+            <i class="fas fa-pen"></i>
+        </button>
+        <button class="icon-btn" id="btnExport" title="Экспорт меток">
+            <i class="fas fa-download"></i>
+        </button>
+        <button class="icon-btn" id="btnImport" title="Импорт меток">
+            <i class="fas fa-upload"></i>
+        </button>
+        <input type="file" id="fileInput" style="display: none;" accept=".json">
+    </div>
+
+    <!-- Поиск и фильтры -->
+    <div class="panel search-panel">
+        <div class="input-group">
+            <i class="fas fa-search"></i>
+            <input type="text" id="searchInput" placeholder="Поиск места или адреса...">
+        </div>
+        <div class="search-results" id="searchResults"></div>
+        
+        <div class="filters" id="filterContainer">
+            <!-- Кнопки генерируются JS -->
+        </div>
+    </div>
+
+    <!-- Координаты -->
+    <div class="coords" id="coordsDisplay">00.000000, 00.000000</div>
+
+    <!-- Модальное окно редактирования метки -->
+    <div class="modal-overlay" id="editModal">
+        <div class="modal">
+            <h2 style="margin-top:0; margin-bottom: 20px;" id="modalTitle">Метка</h2>
+            <form id="markerForm">
+                <input type="hidden" id="editId">
+                <input type="hidden" id="editLat">
+                <input type="hidden" id="editLng">
+                
+                <div class="form-group">
+                    <label>Название</label>
+                    <input type="text" class="form-control" id="inputTitle" required>
+                </div>
+                
+                <div class="form-group">
+                    <label>Категория</label>
+                    <select class="form-control" id="inputCategory">
+                        <!-- JS -->
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Описание</label>
+                    <textarea class="form-control" id="inputDesc"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Ссылка на фото (URL)</label>
+                    <input type="url" class="form-control" id="inputImg">
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" id="btnCancel">Отмена</button>
+                    <button type="submit" class="btn btn-primary">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Модальное окно навигатора -->
+    <div class="modal-overlay" id="routeModal">
+        <div class="modal">
+            <h2 style="margin-top:0; margin-bottom: 15px;">Построить маршрут</h2>
+            
+            <input type="hidden" id="routeDestLat">
+            <input type="hidden" id="routeDestLng">
+            
+            <div class="form-group">
+                <label>Транспорт</label>
+                <div class="route-mode-selector">
+                    <div class="route-mode-btn active" data-mode="driving" onclick="setRouteMode('driving')">
+                        <i class="fas fa-car"></i><br>Авто
+                    </div>
+                    <div class="route-mode-btn" data-mode="walking" onclick="setRouteMode('walking')">
+                        <i class="fas fa-walking"></i><br>Пешком
+                    </div>
+                    <div class="route-mode-btn" data-mode="transit" onclick="setRouteMode('transit')">
+                        <i class="fas fa-bus"></i><br>Транспорт
+                    </div>
+                </div>
+            </div>
+
+            <div class="route-details" id="routeInfo" style="display:none;">
+                <div class="route-detail-row">
+                    <span>Расстояние:</span>
+                    <span class="route-detail-val" id="routeDist">...</span>
+                </div>
+                <div class="route-detail-row">
+                    <span>Время:</span>
+                    <span class="route-detail-val" id="routeTime">...</span>
+                </div>
+                <div class="route-detail-row">
+                    <span>Координаты:</span>
+                    <span class="route-detail-val" id="routeCoords" style="font-size: 0.8rem;">...</span>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-bottom: 15px;">
+                <div class="loader" id="routeLoader"></div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="btnCloseRoute">Закрыть</button>
+                <button type="button" class="btn btn-primary" onclick="startNavigation()">
+                    <i class="fas fa-location-arrow"></i> Навигация
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast">
+        <i class="fas fa-info-circle"></i>
+        <span id="toastMsg">Сообщение</span>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+
+    <script>
+        // --- CONFIG ---
+        const CATEGORIES = {
+            food: { label: 'Еда', icon: 'fa-utensils', color: '#ef4444' },
+            nature: { label: 'Природа', icon: 'fa-tree', color: '#10b981' },
+            work: { label: 'Работа', icon: 'fa-briefcase', color: '#3b82f6' },
+            event: { label: 'Событие', icon: 'fa-star', color: '#f59e0b' },
+            shop: { label: 'Магазин', icon: 'fa-shopping-cart', color: '#8b5cf6' },
+            home: { label: 'Дом', icon: 'fa-home', color: '#ec4899' },
+            other: { label: 'Другое', icon: 'fa-map-pin', color: '#6b7280' }
+        };
+
+        // Слои: Carto (светлый/темный) + Esri (спутник с подписями)
+        // Обратите внимание: слой спутника выбран так, чтобы были подписи
+        const LAYERS = {
+            light: { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', name: 'Схема' },
+            dark: { url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', name: 'Темная' },
+            sat: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', name: 'Спутник' },
+            // Добавляем гибридный слой для подписей поверх спутника, если нужен, но ArcGIS World Imagery уже имеет подписи.
+            // Если нужны РУССКИЕ подписи на спутнике в открытом доступе без ключа, выбор ограничен.
+            // Wikimedia Satellite обычно имеет английские. 
+            // Лучший вариант для "русскоязычности" и наглядности - использовать OSM в стандартном режиме или Carto.
+            // Но ArcGIS в целом имеет много локализованных данных, хоть и не везде.
+        };
+
+        // --- STATE ---
+        let state = {
+            markers: [],
+            activeFilters: new Set(Object.keys(CATEGORIES)),
+            theme: 'light',
+            layerKey: 'light',
+            addMode: false,
+            routeMode: 'driving' // driving, walking, transit
+        };
+
+        let map, clusterGroup, tileLayer;
+        let isEditing = false; 
+        let currentRouteData = null;
+
+        // --- INIT ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            loadState();
+            initUI();
+            setupEvents();
+        });
+
+        function initMap() {
+            map = L.map('map', { zoomControl: false }).setView([55.75, 37.61], 10);
+            L.control.zoom({ position: 'bottomright' }).addTo(map);
+            
+            setLayer(state.layerKey);
+            
+            clusterGroup = L.markerClusterGroup({
+                showCoverageOnHover: false,
+                maxClusterRadius: 50
+            });
+            map.addLayer(clusterGroup);
+
+            map.on('move', updateCoords);
+            updateCoords();
+        }
+
+        function setLayer(key) {
+            if (tileLayer) map.removeLayer(tileLayer);
+            tileLayer = L.tileLayer(LAYERS[key].url, {
+                attribution: '&copy; OSM contributors &copy; CARTO &copy; Esri',
+                maxZoom: 19
+            }).addTo(map);
+            state.layerKey = key;
+        }
+
+        function initUI() {
+            // Фильтры
+            const filterContainer = document.getElementById('filterContainer');
+            const selectCat = document.getElementById('inputCategory');
+
+            Object.entries(CATEGORIES).forEach(([key, val]) => {
+                const btn = document.createElement('div');
+                btn.className = 'filter-chip active';
+                btn.innerHTML = `<i class="fas ${val.icon}"></i> ${val.label}`;
+                btn.dataset.cat = key;
+                btn.onclick = () => toggleFilter(key, btn);
+                filterContainer.appendChild(btn);
+
+                const opt = document.createElement('option');
+                opt.value = key;
+                opt.textContent = val.label;
+                selectCat.appendChild(opt);
+            });
+        }
+
+        function setupEvents() {
+            // Поиск
+            document.getElementById('searchInput').addEventListener('input', debounce(handleSearch, 500));
+
+            // Кнопки управления
+            document.getElementById('btnLocate').onclick = () => {
+                showToast('Определение местоположения...');
+                navigator.geolocation.getCurrentPosition(pos => {
+                    const {lat, lng} = pos.coords;
+                    map.flyTo([lat, lng], 15);
+                    showToast('Вы здесь!');
+                }, () => showToast('Геолокация недоступна'));
+            };
+
+            document.getElementById('btnTheme').onclick = () => {
+                state.theme = state.theme === 'light' ? 'dark' : 'light';
+                document.body.className = state.theme === 'dark' ? 'dark-theme' : '';
+                document.getElementById('btnTheme').innerHTML = `<i class="fas fa-${state.theme === 'light' ? 'moon' : 'sun'}"></i>`;
+                if (state.theme === 'dark' && state.layerKey === 'light') setLayer('dark');
+                if (state.theme === 'light' && state.layerKey === 'dark') setLayer('light');
+                saveState();
+            };
+
+            document.getElementById('btnLayer').onclick = () => {
+                const keys = Object.keys(LAYERS);
+                const currentIdx = keys.indexOf(state.layerKey);
+                const nextKey = keys[(currentIdx + 1) % keys.length];
+                setLayer(nextKey);
+                showToast(`Слой: ${LAYERS[nextKey].name}`);
+                saveState();
+            };
+
+            const btnAddMode = document.getElementById('btnAddMode');
+            btnAddMode.onclick = () => {
+                state.addMode = !state.addMode;
+                if (state.addMode) {
+                    btnAddMode.classList.add('active');
+                    map.getContainer().style.cursor = 'crosshair';
+                    showToast('Нажмите на карту, чтобы добавить метку');
+                } else {
+                    btnAddMode.classList.remove('active');
+                    map.getContainer().style.cursor = '';
+                }
+            };
+
+            document.getElementById('btnExport').onclick = exportData;
+            document.getElementById('btnImport').onclick = () => document.getElementById('fileInput').click();
+            document.getElementById('fileInput').onchange = importData;
+
+            map.on('click', onMapClick);
+
+            document.getElementById('btnCancel').onclick = closeEditModal;
+            document.getElementById('editModal').onclick = (e) => {
+                if(e.target.id === 'editModal') closeEditModal();
+            };
+            document.getElementById('markerForm').onsubmit = saveMarker;
+
+            // Route Modal events
+            document.getElementById('btnCloseRoute').onclick = () => {
+                document.getElementById('routeModal').classList.remove('open');
+            };
+            document.getElementById('routeModal').onclick = (e) => {
+                if(e.target.id === 'routeModal') document.getElementById('routeModal').classList.remove('open');
+            };
+        }
+
+        // --- ROUTING LOGIC ---
+
+        function openRouteModal(lat, lng) {
+            const modal = document.getElementById('routeModal');
+            document.getElementById('routeDestLat').value = lat;
+            document.getElementById('routeDestLng').value = lng;
+            document.getElementById('routeInfo').style.display = 'none';
+            document.getElementById('routeLoader').style.display = 'block';
+            currentRouteData = null;
+            
+            // Сброс кнопок режима
+            setRouteMode('driving');
+            
+            modal.classList.add('open');
+            fetchRouteData(lat, lng);
+        }
+
+        function setRouteMode(mode) {
+            state.routeMode = mode;
+            document.querySelectorAll('.route-mode-btn').forEach(b => {
+                b.classList.toggle('active', b.dataset.mode === mode);
+            });
+            
+            const lat = document.getElementById('routeDestLat').value;
+            const lng = document.getElementById('routeDestLng').value;
+            if(lat && lng) fetchRouteData(lat, lng);
+        }
+
+        async function fetchRouteData(destLat, destLng) {
+            const loader = document.getElementById('routeLoader');
+            const infoBox = document.getElementById('routeInfo');
+            const distEl = document.getElementById('routeDist');
+            const timeEl = document.getElementById('routeTime');
+            const coordsEl = document.getElementById('routeCoords');
+
+            loader.style.display = 'block';
+            infoBox.style.display = 'none';
+
+            // Получаем текущее местоположение
+            let startLat, startLng;
+            try {
+                const pos = await new Promise((resolve, reject) => {
+                    navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 5000 });
+                });
+                startLat = pos.coords.latitude;
+                startLng = pos.coords.longitude;
+            } catch (e) {
+                // Если геолокация недоступна, берем центр карты
+                const center = map.getCenter();
+                startLat = center.lat;
+                startLng = center.lng;
+            }
+
+            // Запрос к OSRM (Open Source Routing Machine) - бесплатный API
+            // Пример запроса: http://router.project-osrm.org/route/v1/driving/startLon,startLat;endLon,endLat?overview=false
+            // Обратите внимание: координаты в OSRM передаются как Longitude, Latitude
+            const url = `https://router.project-osrm.org/route/v1/${state.routeMode}/${startLng},${startLat};${destLng},${destLat}?overview=false&steps=false`;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
+                    const route = data.routes[0];
+                    const distMeters = route.distance;
+                    const durationSec = route.duration;
+
+                    // Форматирование расстояния
+                    let distText = '';
+                    if (distMeters > 1000) {
+                        distText = (distMeters / 1000).toFixed(1) + ' км';
+                    } else {
+                        distText = Math.round(distMeters) + ' м';
+                    }
+
+                    // Форматирование времени
+                    let timeText = '';
+                    if (durationSec > 3600) {
+                        const h = Math.floor(durationSec / 3600);
+                        const m = Math.round((durationSec % 3600) / 60);
+                        timeText = `${h} ч ${m} мин`;
+                    } else {
+                        const m = Math.ceil(durationSec / 60);
+                        timeText = `${m} мин`;
+                    }
+
+                    distEl.textContent = distText;
+                    timeEl.textContent = timeText;
+                    coordsEl.textContent = `${destLat.toFixed(5)}, ${destLng.toFixed(5)}`;
+                    
+                    currentRouteData = {
+                        start: { lat: startLat, lng: startLng },
+                        end: { lat: destLat, lng: destLng }
+                    };
+
+                    infoBox.style.display = 'block';
+                } else {
+                    showToast('Не удалось построить маршрут');
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Ошибка соединения с сервисом маршрутов');
+            } finally {
+                loader.style.display = 'none';
+            }
+        }
+
+        function startNavigation() {
+            if (!currentRouteData) return;
+            const { lat, lng } = currentRouteData.end;
+            
+            // Используем Yandex Maps для навигации (лучше работает в СНГ)
+            // rtext= - координаты конечной точки
+            const url = `https://yandex.ru/maps/?pt=${lng},${lat}&z=15&l=map`;
+            
+            // Если нужно построить маршрут ВНУТРИ Яндекс.Карт сразу:
+            // Формат: https://yandex.ru/maps/?rtext=StartLat,StartLng~EndLat,EndLng
+            const routeUrl = `https://yandex.ru/maps/?rtext=${currentRouteData.start.lat},${currentRouteData.start.lng}~${lat},${lng}&rtt=${state.routeMode}`;
+            
+            window.open(routeUrl, '_blank');
+        }
+
+        // --- MAP LOGIC ---
+
+        function onMapClick(e) {
+            if (state.addMode) {
+                createRipple(e);
+                openEditModal(null, e.latlng);
+                state.addMode = false;
+                document.getElementById('btnAddMode').classList.remove('active');
+                map.getContainer().style.cursor = '';
+            }
+        }
+
+        function renderMarkers() {
+            clusterGroup.clearLayers();
+            
+            state.markers.forEach(m => {
+                const isVisible = state.activeFilters.has(m.cat);
+                
+                const icon = L.divIcon({
+                    className: 'custom-pin',
+                    html: `<div style="
+                        background-color: ${CATEGORIES[m.cat].color};
+                        width: 30px; height: 30px;
+                        border-radius: 50% 50% 50% 0;
+                        transform: rotate(-45deg);
+                        border: 2px solid white;
+                        box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+                        display: flex; align-items: center; justify-content: center;
+                        opacity: ${isVisible ? 1 : 0.3};
+                    ">
+                        <i class="fas ${CATEGORIES[m.cat].icon}" 
+                           style="color:white; transform: rotate(45deg); font-size: 14px;"></i>
+                    </div>`,
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 30]
+                });
+
+                const marker = L.marker([m.lat, m.lng], { icon: icon });
+                
+                const popupContent = `
+                    <div class="popup-content-wrapper">
+                        <div class="popup-header">
+                            <div class="popup-icon">
+                                <i class="fas ${CATEGORIES[m.cat].icon}"></i>
+                            </div>
+                            <div>
+                                <div class="popup-title">${escapeHtml(m.title)}</div>
+                                <small style="color:#6b7280">${CATEGORIES[m.cat].label}</small>
+                            </div>
+                        </div>
+                        ${m.img ? `<img src="${escapeHtml(m.img)}" class="popup-img">` : ''}
+                        <div class="popup-body">${escapeHtml(m.desc || 'Без описания')}</div>
+                        <div class="popup-actions">
+                            <button class="action-btn btn-route" onclick="window.appActions.route(${m.lat}, ${m.lng})">
+                                <i class="fas fa-location-arrow"></i> Маршрут
+                            </button>
+                            <button class="action-btn btn-share" onclick="window.appActions.share(${m.lat}, ${m.lng})">
+                                <i class="fas fa-share-alt"></i> Поделиться
+                            </button>
+                            <button class="action-btn btn-edit" onclick="window.appActions.edit('${m.id}')">
+                                <i class="fas fa-pen"></i> Изменить
+                            </button>
+                            <button class="action-btn btn-delete" onclick="window.appActions.del('${m.id}')">
+                                <i class="fas fa-trash"></i>
+                            Удалить
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                marker.bindPopup(popupContent);
+                marker.on('popupopen', () => { isEditing = false; });
+                clusterGroup.addLayer(marker);
+            });
+        }
+
+        window.appActions = {
+            route: (lat, lng) => {
+                openRouteModal(lat, lng);
+            },
+            share: (lat, lng) => {
+                const url = `${location.origin}${location.pathname}?lat=${lat}&lng=${lng}`;
+                navigator.clipboard.writeText(url).then(() => showToast('Ссылка скопирована!'));
+            },
+            edit: (id) => {
+                const m = state.markers.find(x => x.id === id);
+                if (m) {
+                    map.closePopup();
+                    openEditModal(m);
+                }
+            },
+            del: (id) => {
+                if(confirm('Удалить метку?')) {
+                    state.markers = state.markers.filter(x => x.id !== id);
+                    saveState();
+                    renderMarkers();
+                    showToast('Метка удалена');
+                    map.closePopup();
+                }
+            }
+        };
+
+        // --- MODAL FORM ---
+        function openEditModal(markerData = null, latlng = null) {
+            const modal = document.getElementById('editModal');
+            const form = document.getElementById('markerForm');
+            
+            if (markerData) {
+                document.getElementById('modalTitle').textContent = 'Редактирование';
+                document.getElementById('editId').value = markerData.id;
+                document.getElementById('inputTitle').value = markerData.title;
+                document.getElementById('inputCategory').value = markerData.cat;
+                document.getElementById('inputDesc').value = markerData.desc;
+                document.getElementById('inputImg').value = markerData.img || '';
+                document.getElementById('editLat').value = markerData.lat;
+                document.getElementById('editLng').value = markerData.lng;
+            } else {
+                document.getElementById('modalTitle').textContent = 'Новая метка';
+                document.getElementById('editId').value = '';
+                document.getElementById('inputTitle').value = '';
+                document.getElementById('inputCategory').value = Object.keys(CATEGORIES)[0];
+                document.getElementById('inputDesc').value = '';
+                document.getElementById('inputImg').value = '';
+                document.getElementById('editLat').value = latlng.lat;
+                document.getElementById('editLng').value = latlng.lng;
+            }
+            
+            modal.classList.add('open');
+            isEditing = true;
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').classList.remove('open');
+            isEditing = false;
+        }
+
+        function saveMarker(e) {
+            e.preventDefault();
+            const id = document.getElementById('editId').value;
+            const title = document.getElementById('inputTitle').value;
+            const cat = document.getElementById('inputCategory').value;
+            const desc = document.getElementById('inputDesc').value;
+            const img = document.getElementById('inputImg').value;
+            const lat = parseFloat(document.getElementById('editLat').value);
+            const lng = parseFloat(document.getElementById('editLng').value);
+
+            if (id) {
+                const idx = state.markers.findIndex(x => x.id === id);
+                if (idx !== -1) {
+                    state.markers[idx] = { ...state.markers[idx], title, cat, desc, img };
+                    showToast('Сохранено');
+                }
+            } else {
+                state.markers.push({
+                    id: Date.now().toString(),
+                    title, cat, desc, img, lat, lng,
+                    created: Date.now()
+                });
+                showToast('Добавлено');
+            }
+
+            saveState();
+            renderMarkers();
+            closeEditModal();
+        }
+
+        // --- HELPERS ---
+        function toggleFilter(cat, btn) {
+            if (state.activeFilters.has(cat)) {
+                state.activeFilters.delete(cat);
+                btn.classList.remove('active');
+            } else {
+                state.activeFilters.add(cat);
+                btn.classList.add('active');
+            }
+            renderMarkers();
+        }
+
+        function updateCoords() {
+            const c = map.getCenter();
+            document.getElementById('coordsDisplay').innerText = 
+                `${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}`;
+        }
+
+        function createRipple(e) {
+            const ripple = document.createElement('div');
+            ripple.className = 'ripple';
+            const point = map.latLngToContainerPoint(e.latlng);
+            ripple.style.left = point.x + 'px';
+            ripple.style.top = point.y + 'px';
+            document.body.appendChild(ripple);
+            setTimeout(() => ripple.remove(), 600);
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function handleSearch(e) {
+            const query = e.target.value.toLowerCase();
+            const resBox = document.getElementById('searchResults');
+            resBox.innerHTML = '';
+            
+            if (query.length < 2) { resBox.classList.remove('show'); return; }
+
+            const local = state.markers.filter(m => m.title.toLowerCase().includes(query));
+            
+            if (local.length > 0) {
+                local.forEach(m => {
+                    const div = document.createElement('div');
+                    div.className = 'result-item';
+                    div.innerHTML = `<i class="fas fa-map-pin" style="color:${CATEGORIES[m.cat].color}; margin-right:5px;"></i> ${m.title}`;
+                    div.onclick = () => {
+                        map.flyTo([m.lat, m.lng], 16);
+                        resBox.classList.remove('show');
+                        e.target.value = '';
+                        clusterGroup.eachLayer(l => {
+                            if (l.getLatLng().lat === m.lat && l.getLatLng().lng === m.lng) {
+                                l.openPopup();
+                            }
+                        });
+                    };
+                    resBox.appendChild(div);
+                });
+                resBox.classList.add('show');
+                return;
+            }
+
+            // Геокодинг Nominatim (с русским языком)
+            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&accept-language=ru-RU`)
+                .then(r => r.json())
+                .then(data => {
+                    if(data.length) {
+                        data.slice(0, 5).forEach(p => {
+                            const div = document.createElement('div');
+                            div.className = 'result-item';
+                            div.innerText = p.display_name;
+                            div.onclick = () => {
+                                map.flyTo([p.lat, p.lon], 15);
+                                resBox.classList.remove('show');
+                                e.target.value = '';
+                            };
+                            resBox.appendChild(div);
+                        });
+                        resBox.classList.add('show');
+                    } else {
+                        resBox.classList.remove('show');
+                    }
+                });
+        }
+
+        // --- STORAGE ---
+        function saveState() {
+            localStorage.setItem('geoMarkers', JSON.stringify(state.markers));
+            localStorage.setItem('geoSettings', JSON.stringify({
+                theme: state.theme,
+                layer: state.layerKey
+            }));
+        }
+
+        function loadState() {
+            const m = localStorage.getItem('geoMarkers');
+            if (m) state.markers = JSON.parse(m);
+            
+            const s = localStorage.getItem('geoSettings');
+            if (s) {
+                const set = JSON.parse(s);
+                state.theme = set.theme;
+                state.layerKey = set.layer;
+                
+                if(state.theme === 'dark') {
+                    document.body.className = 'dark-theme';
+                    document.getElementById('btnTheme').innerHTML = '<i class="fas fa-sun"></i>';
+                }
+                setLayer(state.layerKey);
+            }
+            
+            renderMarkers();
+        }
+
+        function exportData() {
+            const blob = new Blob([JSON.stringify(state.markers)], {type: 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `map_backup_${Date.now()}.json`;
+            a.click();
+        }
+
+        function importData(e) {
+            const file = e.target.files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = event => {
+                try {
+                    const data = JSON.parse(event.target.result);
+                    if(Array.isArray(data)) {
+                        state.markers = [...state.markers, ...data];
+                        saveState();
+                        renderMarkers();
+                        showToast('Импорт завершен');
+                    }
+                } catch(err) {
+                    showToast('Ошибка файла');
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        }
+
+        function debounce(func, wait) {
+            let timeout;
+            return function(...args) {
+                clearTimeout(timeout);
+                timeout = setTimeout(() => func.apply(this, args), wait);
+            };
+        }
+    </script>
+</body>
+</html>
